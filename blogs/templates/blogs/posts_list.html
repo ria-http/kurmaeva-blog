@@ -1,0 +1,352 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ page_title|default:"Публикации" }}{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8 col-md-10">
+
+        <!-- Заголовок страницы -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+
+            <div>
+                <h1 class="h3 mb-1">
+                    {% if hashtag %}
+                        <i class="fas fa-hashtag text-primary"></i>
+                        {{ hashtag }}
+                    {% elif query %}
+                        <i class="fas fa-search text-primary"></i>
+                        Поиск
+                    {% else %}
+                        <i class="fas fa-stream text-primary"></i>
+                        Публикации
+                    {% endif %}
+                </h1>
+
+                {% if query %}
+                    <p class="text-muted mb-0">
+                        Результаты поиска для «{{ query }}»
+                    </p>
+                {% endif %}
+            </div>
+
+            {% if user.is_authenticated %}
+                <a href="{% url 'post_create' %}"
+                   class="btn btn-primary">
+                    <i class="fas fa-plus mr-1"></i>
+                    Создать публикацию
+                </a>
+            {% endif %}
+
+        </div>
+
+        <!-- Поиск по заголовку и тексту (дополнительная возможность) -->
+        {% if not hashtag %}
+            <form method="get" action="{% url 'posts-list' %}" class="mb-4">
+                <div class="input-group">
+                    <input type="text"
+                           name="q"
+                           value="{{ query|default:'' }}"
+                           class="form-control"
+                           placeholder="Поиск по заголовку и тексту…">
+                    <div class="input-group-append">
+                        <button class="btn btn-outline-secondary" type="submit">
+                            <i class="fas fa-search mr-1"></i>Найти
+                        </button>
+                        {% if query %}
+                            <a href="{% url 'posts-list' %}" class="btn btn-outline-secondary">
+                                <i class="fas fa-times"></i>
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </form>
+        {% endif %}
+
+        {% for post in posts %}
+
+            <article class="card shadow-sm mb-4">
+
+                <div class="card-header bg-white">
+
+                    <div class="d-flex align-items-center">
+
+                        <div class="mr-3">
+                            <div class="rounded-circle bg-secondary text-white
+                                        d-flex align-items-center justify-content-center"
+                                 style="width: 42px; height: 42px;">
+
+                                <i class="fas fa-user"></i>
+
+                            </div>
+                        </div>
+
+                        <div class="flex-grow-1 text-break">
+
+                            <div class="d-flex align-items-center">
+
+                                <span class="font-weight-bold post-author">
+                                    {{ post.owner.username }}
+                                </span>
+
+                            </div>
+
+                            <small class="text-muted">
+                                {{ post.date_added|date:"d.m.Y H:i" }}
+                            </small>
+
+                        </div>
+
+                        <!-- Ссылка редактирования — только автору записи -->
+                        {% if user == post.owner %}
+
+                            <a class="btn btn-sm btn-outline-secondary mr-2"
+                               href="{% url 'post_edit' post.pk %}"
+                               title="Редактировать">
+
+                                <i class="fas fa-edit mr-1"></i>
+                                Редактировать
+
+                            </a>
+
+                            <a class="btn btn-sm post-menu-btn text-danger"
+                               href="{% url 'post_delete' post.pk %}"
+                               title="Удалить">
+
+                                <i class="fas fa-trash"></i>
+
+                            </a>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+
+                <!-- Содержимое поста -->
+                <div class="card-body text-break">
+
+                    <h2 class="h5 font-weight-bold mb-3">
+                        {{ post.title }}
+                    </h2>
+
+                    <p class="card-text mb-3">
+                        {{ post.text|truncatechars:300|linebreaksbr }}
+                    </p>
+
+                    <a href="{% url 'post_detail' post.pk %}"
+                       class="card-link font-weight-small">
+                        Читать далее <i class="fas fa-arrow-right ml-1"></i>
+                    </a>
+
+
+                    <!-- Хэштеги -->
+                    {% if post.hashtags.all %}
+
+                        <div class="mt-3 mb-1">
+
+                            {% for hashtag in post.hashtags.all %}
+
+                                <a href="{% url 'hashtag-posts' hashtag.slug %}"
+                                   class="badge badge-primary mr-1 p-2">
+
+                                    <i class="fas fa-hashtag"></i>{{ hashtag.text }}
+
+                                </a>
+
+                            {% endfor %}
+
+                        </div>
+
+                    {% endif %}
+
+
+                    <!-- Прикреплённые файлы -->
+                    {% if post.files.all %}
+
+                        <div class="border-top pt-3 mt-3">
+
+                            <h6 class="font-weight-bold mb-2">
+                                <i class="fas fa-paperclip mr-1"></i>
+                                Прикреплённые файлы
+                            </h6>
+
+                            <div class="list-group">
+
+                                {% for file in post.files.all %}
+
+                                    <a href="{{ file.file_path.url }}"
+                                       class="list-group-item list-group-item-action"
+                                       target="_blank">
+
+                                        <i class="fas fa-file mr-2"></i>
+
+                                        {{ file.title }}
+
+                                        <i class="fas fa-external-link-alt
+                                                  float-right mt-1"></i>
+
+                                    </a>
+
+                                {% endfor %}
+
+                            </div>
+
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+
+                <!-- Нижняя панель -->
+                <div class="card-footer bg-white">
+
+                    <div class="d-flex align-items-center">
+
+                        <!-- Лайк -->
+                        {% if user.is_authenticated %}
+
+                            <form method="post"
+                                  action="{% url 'post_like' post.pk %}"
+                                  class="mr-2">
+
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-danger">
+
+                                    <i class="far fa-heart mr-1"></i>
+                                    {{ post.likes_cnt }}
+
+                                </button>
+
+                            </form>
+
+                        {% else %}
+
+                            <span class="text-muted mr-3">
+                                <i class="far fa-heart mr-1"></i>
+                                {{ post.likes_cnt }}
+                            </span>
+
+                        {% endif %}
+
+
+                        <!-- Комментарии -->
+                        <a href="{% url 'post_detail' post.pk %}#comments"
+                           class="btn btn-sm btn-outline-secondary mr-2">
+
+                            <i class="far fa-comment mr-1"></i>
+
+                            {{ post.comments_cnt }}
+
+                        </a>
+
+
+                        <!-- Просмотры -->
+                        <span class="text-muted ml-auto">
+
+                            <i class="far fa-eye mr-1"></i>
+
+                            {{ post.views_cnt }}
+
+                        </span>
+
+                    </div>
+
+                </div>
+
+            </article>
+
+        {% empty %}
+
+            <!-- Если постов нет -->
+            <div class="card shadow-sm text-center">
+
+                <div class="card-body py-5">
+
+                    <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+
+                    {% if query %}
+
+                        <h4>Ничего не найдено</h4>
+
+                        <p class="text-muted mb-0">
+                            По запросу «{{ query }}» публикаций нет.
+                        </p>
+
+                    {% elif hashtag %}
+
+                        <h4>Публикаций пока нет</h4>
+
+                        <p class="text-muted mb-0">
+                            С этим хэштегом пока нет публикаций.
+                        </p>
+
+                    {% else %}
+
+                        <h4>Публикаций пока нет</h4>
+
+                        <p class="text-muted mb-0">
+                            Здесь пока ничего не опубликовано. Загляните позже!
+                        </p>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        {% endfor %}
+
+        <!-- Пагинация (дополнительная возможность) -->
+        {% if page_obj.paginator.num_pages > 1 %}
+
+            <nav aria-label="Страницы публикаций">
+                <ul class="pagination justify-content-center">
+
+                    {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}">
+                                &laquo; Назад
+                            </a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled">
+                            <span class="page-link">&laquo; Назад</span>
+                        </li>
+                    {% endif %}
+
+                    <li class="page-item disabled">
+                        <span class="page-link">
+                            Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}
+                        </span>
+                    </li>
+
+                    {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}">
+                                Вперёд &raquo;
+                            </a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled">
+                            <span class="page-link">Вперёд &raquo;</span>
+                        </li>
+                    {% endif %}
+
+                </ul>
+            </nav>
+
+        {% endif %}
+
+    </div>
+</div>
+
+{% endblock %}
